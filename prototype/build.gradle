@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+if (project.hasProperty('prototypeBuildDir')) {
+    layout.buildDirectory.set(file(project.property('prototypeBuildDir')))
+}
+
+android {
+    namespace 'com.example.nurseryprototype'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.example.nurseryprototype'
+        minSdk 28
+        targetSdk 35
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+configurations {
+    rtspArchive {
+        transitive = false
+    }
+}
+
+// Keep the upstream RTSP client and swap only its Opus payload reader.
+def rtspClasses = tasks.register('stripRtspOpusReader', Jar) {
+    archiveFileName = 'media3-rtsp-patched.jar'
+    destinationDirectory = layout.buildDirectory.dir('patched')
+    inputs.files(configurations.rtspArchive)
+    from {
+        zipTree(zipTree(configurations.rtspArchive.singleFile).matching {
+            include 'classes.jar'
+        }.singleFile)
+    }
+    exclude 'androidx/media3/exoplayer/rtsp/reader/RtpOpusReader.class'
+}
+
+dependencies {
+    rtspArchive project.hasProperty('prototypeRtspAar')
+            ? files(project.property('prototypeRtspAar'))
+            : 'androidx.media3:media3-exoplayer-rtsp:1.11.1@aar'
+    implementation files(rtspClasses)
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.0'
+    implementation 'androidx.annotation:annotation:1.8.0'
+    testImplementation 'junit:junit:4.13.2'
+}
